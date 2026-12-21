@@ -1,0 +1,16 @@
+.venv
+venv
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.git
+.pytest_cache
+.env
+gcs-key.json
+gcs-key*.json
+*service-account*.json
+uploads
+Dockerfile
+Dockerfile.dev
+docker-compose*.yml

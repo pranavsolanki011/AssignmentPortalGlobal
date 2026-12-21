@@ -1,0 +1,1 @@
+export const LOGO_URL = '/highspring/highspring-logo.svg';
