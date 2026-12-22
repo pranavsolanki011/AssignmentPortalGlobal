@@ -10,7 +10,7 @@ that future work does not mistake a proposal for a deployed feature.
 > Review the checklist at the end of this file before completing a backend
 > change.
 
-Last reviewed: 2026-12-17.
+Last reviewed: 2026-12-21.
 
 Companion guidance: [engineering skills](skills.md), [multi-agent
 harness](harness.md), and backend-specific [agent instructions](AGENTS.md).
@@ -324,10 +324,19 @@ Ports-and-Adapters pattern where it adds value:
 
 ```text
 modules/<module>/
-  api/             # FastAPI routers and HTTP schemas
-  application/     # focused commands, queries, and use cases
-  domain/          # business rules, policies, and narrow interfaces
-  infrastructure/  # SQLAlchemy repositories and external adapters
+  main.py                 # Optional module-owned FastAPI composition/app only when needed
+  core/                   # Module-local configuration and framework integration
+  routers/                # Thin HTTP controllers
+  services/
+    interfaces/           # Narrow service contracts
+    <use_case>_impl.py    # Application orchestration and business workflows
+  repositories/
+    interfaces/           # Narrow persistence contracts when useful
+    <entity>_repository.py
+  schemas/                # Pydantic transport DTOs
+  models/                 # SQLAlchemy persistence models
+  domain/                 # Optional domain policies and domain types
+  tests/                  # Module unit and integration tests
 ```
 
 Keep routes thin, separate query and command responsibilities where useful,
@@ -335,6 +344,57 @@ depend on narrow interfaces at external/database boundaries, and avoid
 unnecessary abstraction for simple code. New modules should expose stable
 application interfaces; other modules should not import their internal
 repositories or route code.
+
+This structure is a long-term implementation convention, not a requirement to
+create empty folders or interfaces for trivial modules. `main.py` belongs only
+at the deployable application root unless a module is later intentionally
+packaged as an independently deployable FastAPI application. Do not introduce
+that deployment boundary during this refactor.
+
+### Required module structure and dependency rules
+
+Every refactored feature module should adopt the following responsibilities:
+
+- `routers/`: FastAPI route functions only; acquire dependencies, invoke a
+  service, and map results/errors to HTTP.
+- `services/interfaces/`: service ports expressed with a protocol or abstract
+  base class. A broad service interface should be split when independent use
+  cases have different dependencies.
+- `services/`: application orchestration and business workflows. SQLAlchemy
+  session and provider details belong behind repository or adapter ports.
+- `repositories/`: persistence implementations and repository ports for actual
+  data access. Cross-module queries must use stable public module APIs rather
+  than private repositories.
+- `schemas/`: Pydantic request and response DTOs. Existing frontend response
+  shapes remain compatibility contracts.
+- `models/`: SQLAlchemy table classes. Keep existing table names and foreign
+  keys unless a separately reviewed migration explicitly changes them.
+- `domain/`: module-specific invariants and policies; add it only where rules
+  require independent testing or clearer ownership.
+- `core/`: module-local integration/configuration. Shared database, JWT,
+  storage, settings, and logging infrastructure remains in the application
+  `core/` package.
+- `tests/`: characterization, unit, API, and repository tests owned by the
+  module.
+
+Dependencies point inward through ports:
+
+```text
+routers -> services -> domain
+        -> repository interfaces
+
+repositories/adapters -> repository/service interfaces
+models -> shared database Base
+```
+
+Framework and provider imports must stay at the outer boundary. Domain and
+application code must not import FastAPI, SQLAlchemy table classes, GCS,
+SMTP, or Judge0 SDKs directly.
+
+The implementation plan is maintained in
+[implementation-plan.md](implementation-plan.md). It is the maintained refactor
+roadmap, not evidence that the target structure or new ERD features are already
+implemented.
 
 ## 11. Tenant and subscription implementation guidance
 
@@ -436,3 +496,99 @@ same change:
 - [ ] Updated tests, known limitations, or validation instructions.
 - [ ] Rechecked that statements labeled “current,” “confirmed,” and “proposed”
       still describe their correct status.
+
+## 15. Modular implementation status
+
+- The current modules are still organized in the legacy
+  `routes.py`/`services.py`/`models.py`/`schemas.py` layout.
+- The target structure is a staged rollout under `backend/modules/<module>/`,
+  using `routers/`, `services/interfaces/`, `services/`, `repositories/`,
+  `schemas/`, `models/`, and optional `domain/` and `tests/` directories.
+- Existing API prefixes, response envelopes, table names, and Alembic history
+  remain compatibility constraints.
+- Tenant control, identity/RBAC/OTP, persistent biometrics, and live
+  Judge0/coding assessment are future work and must not be added merely as
+  structural refactor side effects.
+
+## 16. Schema baseline decisions
+
+- [files (2)/schema.sql](../../files%20%282%29/schema.sql) is a future ERD
+  reference. It is not the baseline DDL for the current application and must
+  not be applied as an initialization script.
+- [schema_baseline.sql](../schema_baseline.sql) is generated from the current
+  SQLAlchemy `Base.metadata` model definitions. It describes the application's
+  current PostgreSQL table shape and excludes pgvector, persistent candidate
+  embeddings, tenant control, subscription, RBAC/OTP, candidate onboarding, and
+  coding-assessment tables.
+- The baseline integer identities and table names remain authoritative during
+  compatibility work: `candidate.cid`, `test_assigned_to_candidate.test_id`,
+  and the existing `employee`, `candidate`, `candidate_test_assignment`,
+  `question_bank`, `question_assigned_to_candidate`, `test_violation`, and
+  `invitation_audit_log` relationships.
+- Tenant, RBAC/OTP, and candidate onboarding additions are future migrations
+  only. They are excluded from the current baseline and must not be included in
+  migration work for the existing application.
+- Before changing the database, compare the generated baseline with a
+  representative existing database. Create only forward-only Alembic
+  migrations for verified missing or changed objects.
+- Re-generate [schema_baseline.sql](../schema_baseline.sql) after an approved
+  ORM model change, and review the Alembic migration diff rather than executing
+  the baseline script automatically.
+
+### 16.1 Live database comparison result
+
+The configured PostgreSQL database was compared read-only on 2026-12-21
+against [schema_baseline.sql](../schema_baseline.sql). The database contains
+the future ERD shape rather than the current SQLAlchemy baseline:
+
+- The database has no `alembic_version` table.
+- Extra platform and identity tables include `tenants`, `users`,
+  `tenant_memberships`, `tenant_subscriptions`, `subscription_plans`,
+  `platform_audit_log`, `permissions`, `role_permissions`, and
+  `user_role_assignments`.
+- Extra future-domain tables include `candidate_biometrics`,
+  `candidate_onboarding`, `otp_challenges`, and `question_categories`.
+- Current candidate, employee, assignment, question, test attempt, violation,
+  project-category, and audit tables use names and/or identities from the
+  future ERD. Examples include `candidate.id` instead of `candidate.cid`,
+  UUID question IDs instead of integer IDs, and renamed attempt/response
+  columns.
+- Some current ORM tables and constraints are missing or materially changed in
+  the live database, while the database also contains tenant and RBAC columns
+  on core tables.
+
+This mismatch is not a request to generate a destructive migration. No
+Alembic migration has been created. A migration from the live future-ERD
+schema back to or alongside the current application schema requires a separate,
+data-preserving review and explicit approval. Tenant/RBAC/OTP,
+persistent-biometric, and coding-assessment objects must not be introduced or
+removed as incidental baseline reconciliation without their own decisions.
+
+### 16.2 Reconciliation documentation decision
+
+The live ERD-shaped database is not being migrated or altered. The maintained
+implementation plan contains a proposed expand/backfill/validate/contract
+procedure for a future reconciliation to the current SQLAlchemy baseline.
+
+The implementation plan also documents exact source-to-current table and
+column mappings for departments, roles, programmes, projects, employees,
+project categories, questions, candidates, assignments, attempts, answers,
+violations, and invitation audit records. Future tenant, OTP, subscription,
+candidate onboarding, persistent biometric, RBAC, and coding objects remain
+explicit exclusions.
+
+The reconciliation plan also defines read-only validation queries for row
+totals, foreign keys, duplicates, status values, candidate/assignment/attempt
+integrity, question/answer integrity, and media/audit integrity. These queries
+must be run against both the source and rehearsal copy and require evidence
+sign-off before migration cutover.
+
+The reconciliation plan now includes explicit backup, rehearsal, validation,
+cutover, observation, rollback, and contract-completion gates. Each gate requires
+an owner and written stop/continue evidence; database migration success alone
+does not authorize application cutover or future-table removal.
+
+That procedure is documentation only until separately approved. It does not
+authorize destructive removal of future-ERD tables or data, and it does not
+add tenant/RBAC/OTP, subscriptions, persistent biometrics, candidate
+onboarding, or coding-assessment objects to the current migration scope.

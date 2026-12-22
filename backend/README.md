@@ -209,6 +209,29 @@ Connector instead. Configure:
 Use reviewed Alembic migrations for schema changes. Do not edit existing
 migration history or add ad hoc production startup SQL.
 
+The current SQLAlchemy table baseline can be generated for comparison with an
+existing database:
+
+```bash
+cd backend
+.venv/bin/python scripts/generate_schema_baseline.py
+```
+
+This writes `schema_baseline.sql`. It is reference DDL only and is not an
+automatic migration or startup script. It intentionally excludes pgvector,
+persistent candidate biometrics, tenant/RBAC/OTP, candidate onboarding, and
+coding-assessment tables.
+
+To compare the configured database read-only with the SQLAlchemy metadata:
+
+```bash
+cd backend
+.venv/bin/python scripts/compare_schema_baseline.py
+```
+
+The comparison does not create or alter tables. It reports missing/extra
+tables, columns, keys, foreign keys, and indexes.
+
 ## Authentication
 
 The backend uses signed JWT access tokens and password hashing. The frontend
