@@ -46,6 +46,58 @@ Modules are not separate services and do not need independent `main.py` files.
 - Split and integrate work by module owner. Do not rewrite the whole backend in
   one unbounded change.
 
+## Branch and release workflow
+
+Use the following branch names for implementation work:
+
+```text
+<type>/<issue-number>-<task-abbreviation>
+```
+
+| Branch type | Example |
+| --- | --- |
+| Feature | `feature/<feature-number>-<task-abbreviation>` |
+| Bug fix | `bugfix/<bug-number>-<task-abbreviation>` |
+| Production hotfix | `hotfix/<bug-number>-<task-abbreviation>` |
+| Documentation | `docs/<task-number>-<task-abbreviation>` |
+| Refactor | `refactor/<task-number>-<task-abbreviation>` |
+| Test | `test/<task-number>-<task-abbreviation>` |
+| CI | `ci/<task-number>-<task-abbreviation>` |
+| Chore | `chore/<task-number>-<task-abbreviation>` |
+
+Keep task abbreviations short, lowercase, and hyphen-separated.
+
+Use permanent integration and release branches in this order:
+
+```text
+feature/* / bugfix/* / hotfix/* / docs/* / refactor/* / test/* / ci/* / chore/*
+    |
+    v
+develop
+    |
+    | Pull Request
+    v
+staging
+    |
+    | QA approval
+    v
+main
+    |
+    v
+Production
+```
+
+- Create work branches from `develop`, except for urgent production hotfixes,
+  which may be created from `main`.
+- Merge completed work into `develop` through a pull request.
+- Promote `develop` to `staging` through a pull request for QA.
+- Promote `staging` to `main` only after QA approval. `main` is the
+  production-release branch.
+- For an urgent production hotfix, open a pull request from `hotfix/*` into
+  `staging`, obtain QA approval, promote to `main`, and merge the fix back into
+  `develop`.
+- Do not commit directly to `develop`, `staging`, or `main`.
+
 ## Target module mapping
 
 | Current implementation | Target ownership | Notes |
