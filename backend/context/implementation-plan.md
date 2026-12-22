@@ -73,7 +73,7 @@ Use permanent integration and release branches in this order:
 feature/* / bugfix/* / hotfix/* / docs/* / refactor/* / test/* / ci/* / chore/*
     |
     v
-develop
+dev
     |
     | Pull Request
     v
