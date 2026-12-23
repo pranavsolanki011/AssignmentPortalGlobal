@@ -1,8 +1,9 @@
 # Backend Application Context
 
 This is the maintained technical context for the Assignment Portal backend. It
-records the current implementation separately from planned ERD requirements so
-that future work does not mistake a proposal for a deployed feature.
+records the current implementation separately from the approved target
+architecture so that future work does not mistake a target requirement for a
+deployed feature.
 
 > **Maintenance requirement:** update this file in the same change whenever
 > backend behavior, APIs, data models, migrations, configuration, integrations,
@@ -10,7 +11,7 @@ that future work does not mistake a proposal for a deployed feature.
 > Review the checklist at the end of this file before completing a backend
 > change.
 
-Last reviewed: 2026-12-21.
+Last reviewed: 2026-12-23.
 
 Companion guidance: [engineering skills](skills.md), [multi-agent
 harness](harness.md), and backend-specific [agent instructions](AGENTS.md).
@@ -22,10 +23,13 @@ onboarding portal. It serves the React frontend in the repository and exposes
 employee/admin workflows, candidate registration and invitations, question
 management, online assessments, proctoring features, manual review, and results.
 
-The current application serves **one organization**. The target ERD describes a
-future tenant-aware platform; tenant isolation, tenant subscriptions, the new
-RBAC/OTP model, candidate onboarding records, persistent biometrics, and coding
-assessment are **not implemented merely because they appear in that diagram**.
+The current application serves **one organization**. The final approved target
+architecture is the tenant-aware Global SaaS schema in
+[artifacts/schema.sql](../../artifacts/schema.sql). Tenant isolation, tenant
+subscriptions, the new RBAC/OTP model, candidate onboarding records, persistent
+biometrics, and coding assessment remain **not implemented in the current
+runtime**; approving the target schema does not imply these features are
+already deployed.
 
 The current implementation is a basic **layered Router–Service–ORM Model
 architecture**. It is not strict MVC: FastAPI routers are the HTTP/controller
@@ -262,8 +266,23 @@ of modularization.
 
 ## 9. Target ERD requirements and agreed context
 
-The user-provided [ERD diagram](<../../files (2)/erd_detailed_with_coding.svg>)
-is a design input, not evidence that these tables or behaviors are implemented.
+The user confirmed on 2026-12-23 that
+[artifacts/schema.sql](../../artifacts/schema.sql) is the final approved
+database architecture for the Global SaaS application and that the application
+will be revamped to follow it. The related
+[ERD diagram](<../../files (2)/erd_detailed_with_coding.svg>) documents the
+same target. This approval supersedes earlier wording that described the ERD as
+an unconfirmed proposal, but does not mean the target tables or behaviors are
+implemented in the legacy runtime.
+
+ST-07 database artifacts are maintained under
+[artifacts/database_dump/](../../artifacts/database_dump/). The target schema
+and synthetic fixture seed were validated on PostgreSQL 13.23; the full
+custom-format archive was restored into a fresh PostgreSQL 13.23 database.
+The verification report records table counts, schema objects, and relationship
+checks. Fixture user password fields use the non-login `!disabled!` sentinel.
+These artifacts are target-schema development fixtures, not a backup of the
+live application database.
 
 The diagram includes:
 
@@ -501,6 +520,10 @@ same change:
 
 - The current modules are still organized in the legacy
   `routes.py`/`services.py`/`models.py`/`schemas.py` layout.
+- The final Global SaaS schema is defined in `artifacts/schema.sql`; the
+  legacy runtime has not yet been revamped to use it. ST-07's PostgreSQL 13.23
+  schema/data/full-dump artifacts and verification are documented under
+  `artifacts/database_dump/`.
 - The target structure is a staged rollout under `backend/modules/<module>/`,
   using `routers/`, `services/interfaces/`, `services/`, `repositories/`,
   `schemas/`, `models/`, and optional `domain/` and `tests/` directories.
