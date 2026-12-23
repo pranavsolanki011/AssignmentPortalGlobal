@@ -270,7 +270,7 @@ The user confirmed on 2026-12-23 that
 [artifacts/schema.sql](../../artifacts/schema.sql) is the final approved
 database architecture for the Global SaaS application and that the application
 will be revamped to follow it. The related
-[ERD diagram](<../../files (2)/erd_detailed_with_coding.svg>) documents the
+[ERD diagram](<../../artifacts/erd_detailed_with_coding.svg>) documents the
 same target. This approval supersedes earlier wording that described the ERD as
 an unconfirmed proposal, but does not mean the target tables or behaviors are
 implemented in the legacy runtime.
@@ -280,7 +280,7 @@ ST-07 database artifacts are maintained under
 and synthetic fixture seed were validated on PostgreSQL 13.23; the full
 custom-format archive was restored into a fresh PostgreSQL 13.23 database.
 The verification report records table counts, schema objects, and relationship
-checks. Fixture user password fields use the non-login `!disabled!` sentinel.
+checks. Fixture user password fields use a login password `Test@1234` sentinel.
 These artifacts are target-schema development fixtures, not a backup of the
 live application database.
 
