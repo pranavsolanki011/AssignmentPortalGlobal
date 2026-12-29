@@ -1,17 +1,13 @@
+import { decodePrincipalToken } from '../core/auth/jwt';
 import type { DecodedToken } from '../types';
 
 export function decodeToken(token: string): DecodedToken | null {
-  try {
-    const base64Url = token.split('.')[1];
-    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-    const jsonPayload = decodeURIComponent(
-      atob(base64)
-        .split('')
-        .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
-        .join('')
-    );
-    return JSON.parse(jsonPayload);
-  } catch (e) {
-    return null;
-  }
+  const principal = decodePrincipalToken(token);
+  if (!principal) return null;
+  return {
+    ...principal,
+    id: principal.user_id,
+    username: principal.full_name || principal.email,
+    role: principal.roles[0] || principal.platform_role || 'employee',
+  };
 }
