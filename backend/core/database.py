@@ -1,6 +1,9 @@
+from enum import Enum
+from typing import Type
+
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.dialects.postgresql import ENUM as PG_ENUM
+from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from core.config import settings
 
@@ -31,16 +34,26 @@ else:
 SessionLocal = sessionmaker(
     bind=engine,
     autoflush=False,
-    autocommit=False
+    autocommit=False,
 )
+
 
 class Base(DeclarativeBase):
     pass
 
 
+def pg_enum(enum_cls: Type[Enum], name: str) -> PG_ENUM:
+    """Bind an ORM column to an existing PostgreSQL ENUM type from schema.sql."""
+    return PG_ENUM(
+        enum_cls,
+        name=name,
+        create_type=False,
+        values_callable=lambda obj: [e.value for e in obj],
+    )
+
+
 def get_db():
     db = SessionLocal()
-
     try:
         yield db
     finally:
